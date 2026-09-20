@@ -146,6 +146,52 @@ uniform bool SMOOTH_NORMALS <
 	hidden = HIDE_EXPERIMENTAL;
 > = 0;
 
+// =====================================================================
+// [CUSTOM ADDED] Smooth Normals sampling radius slider.
+// Exposes the previously-hardcoded literal `15.0` in NormalSmooth()
+// so the smoothing kernel can be widened to mask mesh-facet banding.
+// Default 15.0 preserves the original shader's behavior exactly.
+// =====================================================================
+uniform float SMOOTH_NORMALS_RADIUS <
+	ui_type = "slider";
+	ui_min = 1.0;
+	ui_max = 64.0;
+	ui_step = 0.5;
+	ui_label = "Smooth Normals Radius";
+	ui_tooltip = "Pixel radius of the Smooth Normals averaging kernel.\n"
+				 "Higher values blur normals across more polygons (helps hide mesh-quad banding)\n"
+				 "but can wash out fine geometry. Default 15.0 matches the stock shader.";
+	ui_category = "Depth Buffer Settings";
+	hidden = HIDE_EXPERIMENTAL;
+> = 15.0;
+
+// =====================================================================
+// [CUSTOM ADDED] Smooth Normals depth tolerance slider.
+// Exposes the previously-hardcoded literal `0.00003` in NormalSmooth()
+// (the divisor in `exp(-distance(rDep, cDep) / 0.00003)`).
+// The original value is so tight that the bilateral weight collapses
+// to ~0 across any polygon boundary, which means the smoothing kernel
+// can never cross facet edges -- so widening the radius alone does
+// nothing. Raising this lets the kernel average across polygons and
+// actually wash out mesh-quad banding.
+// Default 0.00003 preserves the original shader's behavior exactly.
+// =====================================================================
+uniform float SMOOTH_NORMALS_DEPTH_TOLERANCE <
+	ui_type = "slider";
+	ui_min = 0.00001;
+	ui_max = 0.01;
+	ui_step = 0.00001;
+	ui_label = "Smooth Normals Depth Tolerance";
+	ui_tooltip = "Bilateral depth-weight falloff for the Smooth Normals kernel.\n"
+				 "Higher = kernel can cross larger depth jumps (smooths across polygons).\n"
+				 "Lower = stricter (current shader default isolates each polygon).\n"
+				 "Try ~0.001 to start; raise until mesh-quad banding fades.\n"
+				 "Default 0.00003 matches the stock shader.";
+	ui_category = "Depth Buffer Settings";
+	hidden = HIDE_EXPERIMENTAL;
+> = 0.00003;
+// ======================== [END CUSTOM ADDED] ========================
+
 uniform float INTENSITY <
 	ui_type = "slider";
 	ui_min = 0.0;
@@ -1077,13 +1123,17 @@ float4 NormalSmooth(float4 vpos : SV_Position, float2 texcoord : TexCoord) : SV_
 	#define ITER  4
 	for(int i; i <= ITER; i++)
 	{
-		float2 npos = 15.0 * float2(sin(ang), cos(ang)) * hash12((texcoord + 0.5) * RES * (i + 1.0)) / RES;
+		// [CUSTOM ADDED] Was hardcoded `15.0`; now driven by SMOOTH_NORMALS_RADIUS uniform (default 15.0 = original behavior).
+		// ORIGINAL: float2 npos = 15.0 * float2(sin(ang), cos(ang)) * hash12((texcoord + 0.5) * RES * (i + 1.0)) / RES;
+		float2 npos = SMOOTH_NORMALS_RADIUS * float2(sin(ang), cos(ang)) * hash12((texcoord + 0.5) * RES * (i + 1.0)) / RES;
 		float3 rNor = tex2Dlod(A26::NorInSam, float4(texcoord + npos, 0, 0)).xyz;
 		float3 rCol = tex2Dlod(A26::NorInSam, float4(texcoord + npos, 0, 0)).xyz;
 		float  rDep = ReShade::GetLinearizedDepth(texcoord + npos);//tex2D(A26::DepSam, texcoord + npos).x;
 		ang  += 6.28 / ITER;
 		float wn  = pow(2.0 * max(dot(2.0 * rNor - 1.0, 2.0 * cNor - 1.0) - 0.5, 0.0), 1.0);//exp(min(dot(rNor, cNor) + 1.0, 1.0) * 12.0);
-		float wd  = exp(-distance(rDep, cDep) / 0.00003);
+		// [CUSTOM ADDED] Was hardcoded `0.00003`; now driven by SMOOTH_NORMALS_DEPTH_TOLERANCE uniform (default 0.00003 = original behavior).
+		// ORIGINAL: float wd  = exp(-distance(rDep, cDep) / 0.00003);
+		float wd  = exp(-distance(rDep, cDep) / SMOOTH_NORMALS_DEPTH_TOLERANCE);
 			  tw += wn*wd;
 		
 		cCol += rCol * wn*wd;
