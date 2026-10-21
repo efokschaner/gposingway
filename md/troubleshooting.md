@@ -58,9 +58,10 @@ Having issues with GPosingway? Use this guide to resolve common problems.
   - Set `3D Resolution Scaling` to `100` and `Edge Smoothing` to `FXAA` or `Off`.
 
 ### Empty or Placeholder Files
-- **Understanding**: Files like `zfast_crt.fx` with just a `_x_gposingway_placeholder` technique are intentional.
+- **Understanding**: Files like `ColorSort.fx` with just a `_x_gposingway_placeholder` technique are intentional.
 - **Purpose**: These placeholder files prevent technique conflicts between different shader collections.
 - **What to Do**: Do not delete these files or modify them, as they are vital for compatibility.
+- **Caveat**: A placeholder must never share its file name with a real shader elsewhere under `reshade-shaders\Shaders`. ReShade keys its effect cache (`IntermediateCachePath`, default `%LOCALAPPDATA%\Temp\ReShade`) on file name plus modification time, not on path or contents. Files extracted from a zip share one timestamp, so the placeholder's empty preprocessed output gets reused for the real shader and its techniques vanish (ReShade.log reports `uses unknown technique`). The placeholders that used to shadow `qUINT_mxao.fx`, `RetroFog.fx`, `crt-royale.fx` and `zfast_crt.fx` were removed for this reason. If you hit this, delete the duplicate placeholder and clear the cache directory.
 
 ---
 
